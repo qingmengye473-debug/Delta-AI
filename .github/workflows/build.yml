@@ -23,7 +23,7 @@ jobs:
             echo "Android sdkmanager was not found under $ANDROID_HOME/cmdline-tools" >&2
             exit 127
           fi
-          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1
+          yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
