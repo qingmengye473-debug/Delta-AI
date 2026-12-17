@@ -11,7 +11,7 @@ checks = {
     "arm64 target documented": "arm64-v8a" in profile,
     "no invented device RAM tuning": "不按未知 RAM 写死" in profile,
     "MediaProjection foreground permission declared": "FOREGROUND_SERVICE_MEDIA_PROJECTION" in manifest,
-    "service declares mediaProjection type": 'android:foregroundServiceType="mediaProjection"' in manifest,
+    "service declares mediaProjection type": 'android:foregroundServiceType="mediaProjection"' in manifest or 'android:foregroundServiceType="mediaProjection|microphone"' in manifest,
     "capture starts foreground with projection type": "FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION" in service,
     "capture cleanup releases virtual display and image reader": "virtualDisplay?.release()" in service and "imageReader?.close()" in service,
     "minimum API baseline remains explicit": bool(re.search(r"minSdk\s*=\s*26", gradle)),

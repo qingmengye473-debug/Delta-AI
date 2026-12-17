@@ -17,6 +17,7 @@ run python3 tools/check_trade_scan_ui.py
 run python3 tools/check_price_memory_export_wiring.py
 run python3 tools/check_csv_saf_wiring.py
 run python3 tools/check_capture_lifecycle.py
+run python3 tools/check_audio_wiring.py
 run python3 tools/check_device_profile.py
 run python3 tools/check_release_metadata.py
 run python3 tools/check_ci_contract.py

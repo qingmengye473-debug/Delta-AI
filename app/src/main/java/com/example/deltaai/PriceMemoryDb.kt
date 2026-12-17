@@ -207,7 +207,9 @@ class PriceMemoryRepository(context: Context) {
                 arrayOf(q, q), null, null, "updated_at_ms DESC, id DESC")
         }
         cursor.use { c ->
-            buildList { while (c.moveToNext()) add(itemFromCursor(db, c)) }
+            val items = mutableListOf<PriceMemoryItem>()
+            while (c.moveToNext()) items.add(itemFromCursor(db, c))
+            items
         }
     }
 
@@ -223,8 +225,9 @@ class PriceMemoryRepository(context: Context) {
     fun history(itemId: Long, limit: Int = 100): List<PriceHistoryRecord> = helper.readableDatabase.use { db ->
         db.query("price_observations", null, "item_id=?", arrayOf(itemId.toString()), null, null,
             "observed_at_ms DESC, id DESC", limit.coerceIn(1, 1000).toString()).use { c ->
-            buildList {
-                while (c.moveToNext()) add(PriceHistoryRecord(
+            val records = mutableListOf<PriceHistoryRecord>()
+            while (c.moveToNext()) {
+                records.add(PriceHistoryRecord(
                     id = c.getLong(c.getColumnIndexOrThrow("id")),
                     referencePrice = c.nullableLong("observed_reference_price"),
                     marketPrice = c.nullableLong("observed_market_price"),
@@ -236,6 +239,7 @@ class PriceMemoryRepository(context: Context) {
                     note = c.getString(c.getColumnIndexOrThrow("note"))
                 ))
             }
+            records
         }
     }
 
@@ -281,7 +285,11 @@ class PriceMemoryRepository(context: Context) {
         val values = db.rawQuery(
             "SELECT observed_market_price FROM price_observations WHERE item_id=? AND observed_market_price IS NOT NULL ORDER BY observed_at_ms DESC, id DESC LIMIT 5",
             arrayOf(itemId.toString())
-        ).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
+        ).use { c ->
+            val samples = mutableListOf<Long>()
+            while (c.moveToNext()) samples.add(c.getLong(0))
+            samples
+        }
         if (values.size < 2) return null to values.size
         val modeCount = values.groupingBy { it }.eachCount().values.maxOrNull() ?: 0
         return ((modeCount * 100) / values.size) to values.size

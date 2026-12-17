@@ -59,6 +59,8 @@ private val DeltaMuted = Color(0xFF9EA995)
 
 class MainActivity : ComponentActivity() {
     private val captureStatus = mutableStateOf("尚未开始屏幕捕获")
+    private val audioStatus = mutableStateOf("声音识别尚未开始")
+    private val audioEvents = mutableStateOf<List<AudioEvent>>(emptyList())
     private val latestOcrText = mutableStateOf("尚未收到OCR结果。请在交易行扫描会话运行、且开启交易行OCR时开始屏幕捕获。")
     private val ocrCandidates = mutableStateOf<List<OcrPriceCandidate>>(emptyList())
     private val ocrTextLines = mutableStateOf<List<String>>(emptyList())
@@ -106,6 +108,23 @@ class MainActivity : ComponentActivity() {
         launchProjectionConsent()
     }
 
+    private val microphonePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else launchProjectionConsent()
+        } else {
+            captureStatus.value = "麦克风授权已拒绝；可继续使用内部音频或稍后在设置中授权。"
+            if (moduleStates.value["audio_internal"] == true) {
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else launchProjectionConsent()
+            }
+        }
+    }
+
     private val ocrResultReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             latestOcrText.value = intent?.getStringExtra(CaptureService.EXTRA_OCR_PREVIEW) ?: "OCR结果为空。"
@@ -115,6 +134,28 @@ class MainActivity : ComponentActivity() {
             ocrCandidates.value = values.mapIndexed { index, value ->
                 OcrPriceCandidate(value, confidences.getOrElse(index) { 0f }.coerceIn(0f, 1f))
             }
+
+            private val audioEventReceiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    when (intent?.action) {
+                        CaptureService.ACTION_AUDIO_STATUS -> {
+                            audioStatus.value = intent.getStringExtra(CaptureService.EXTRA_AUDIO_STATUS)
+                                ?: "声音识别状态未知"
+                        }
+                        CaptureService.ACTION_AUDIO_EVENT -> {
+                            val event = AudioEvent(
+                                category = intent.getStringExtra(CaptureService.EXTRA_AUDIO_CATEGORY).orEmpty(),
+                                label = intent.getStringExtra(CaptureService.EXTRA_AUDIO_LABEL).orEmpty(),
+                                confidence = intent.getFloatExtra(CaptureService.EXTRA_AUDIO_CONFIDENCE, 0f).coerceIn(0f, 1f),
+                                rmsDb = intent.getFloatExtra(CaptureService.EXTRA_AUDIO_RMS_DB, -96f),
+                                source = intent.getStringExtra(CaptureService.EXTRA_AUDIO_SOURCE).orEmpty(),
+                                timestampMs = intent.getLongExtra(CaptureService.EXTRA_AUDIO_TIMESTAMP, System.currentTimeMillis())
+                            )
+                            audioEvents.value = (listOf(event) + audioEvents.value).distinctBy { it.timestampMs }.take(20)
+                        }
+                    }
+                }
+            }
             captureStatus.value = "屏幕采集已运行 · 收到交易行OCR预览"
         }
     }
@@ -123,6 +164,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ContextCompat.registerReceiver(this, ocrResultReceiver, IntentFilter(CaptureService.ACTION_OCR_RESULT), ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this, audioEventReceiver, IntentFilter().apply {
+            addAction(CaptureService.ACTION_AUDIO_EVENT)
+            addAction(CaptureService.ACTION_AUDIO_STATUS)
+        }, ContextCompat.RECEIVER_NOT_EXPORTED)
         masterEnabled.value = DeltaSettingsStore.masterEnabled(this)
         moduleStates.value = DeltaSettingsStore.allModuleStates(this)
         performanceMode.value = DeltaSettingsStore.performanceMode(this)
@@ -144,6 +189,8 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize(), color = DeltaBg) {
                     DeltaApp(
                         status = captureStatus.value,
+                        audioStatus = audioStatus.value,
+                        audioEvents = audioEvents.value,
                         latestOcrText = latestOcrText.value,
                         ocrCandidates = ocrCandidates.value,
                         ocrTextLines = ocrTextLines.value,
@@ -184,6 +231,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         try { unregisterReceiver(ocrResultReceiver) } catch (_: IllegalArgumentException) { }
+        try { unregisterReceiver(audioEventReceiver) } catch (_: IllegalArgumentException) { }
         priceDbExecutor.execute { runCatching { priceMemoryRepository.close() } }
         priceDbExecutor.shutdown()
         super.onDestroy()
@@ -199,10 +247,18 @@ class MainActivity : ComponentActivity() {
             captureStatus.value = "屏幕捕获模块未启用。请在设置中手动打开；不会自动启用依赖。"
             return
         }
-        if (Build.VERSION.SDK_INT >= 33 &&
+        val needsMicrophone = moduleStates.value["audio_classification"] == true &&
+            moduleStates.value["audio_microphone"] == true &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (needsMicrophone) {
+            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        } else if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        else launchProjectionConsent()
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            launchProjectionConsent()
+        }
     }
 
 
@@ -227,6 +283,7 @@ class MainActivity : ComponentActivity() {
         moduleStates.value = moduleStates.value.toMutableMap().apply { put(key, value) }
         if (key == "screen_capture" && !value) stopCapture()
         if ((key == "screen_capture" || key == "trade_scan") && !value) stopScanIfRunning()
+        if (key.startsWith("audio_")) stopCapture()
     }
 
     private fun setPerformance(value: String) {
@@ -431,6 +488,8 @@ private fun Map<String, Boolean>.orFalse(key: String): Boolean = this[key] == tr
 @Composable
 private fun DeltaApp(
     status: String,
+    audioStatus: String,
+    audioEvents: List<AudioEvent>,
     latestOcrText: String,
     ocrCandidates: List<OcrPriceCandidate>,
     ocrTextLines: List<String>,
@@ -514,7 +573,7 @@ private fun DeltaApp(
                 onOpenSettings = { currentPage = "settings" }
             )
         } else {
-            DashboardScreen(status, master, modules, performance, onStartCapture, onStopCapture, onStopAll, { currentPage = "settings" })
+            DashboardScreen(status, audioStatus, audioEvents, master, modules, performance, onStartCapture, onStopCapture, onStopAll, { currentPage = "settings" })
         }
     }
 }
@@ -523,6 +582,8 @@ private fun DeltaApp(
 @Composable
 private fun DashboardScreen(
     status: String,
+    audioStatus: String,
+    audioEvents: List<AudioEvent>,
     master: Boolean,
     modules: Map<String, Boolean>,
     performance: String,
@@ -553,6 +614,23 @@ private fun DashboardScreen(
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("性能模式：${performanceLabel(performance)}", color = DeltaLime)
                     Text("性能模式配置已保存；目前尚未影响采集帧率或分析模型。", color = DeltaMuted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = DeltaCard), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("声音识别", color = DeltaLime, style = MaterialTheme.typography.titleMedium)
+                    Text(audioStatus, color = Color.White, style = MaterialTheme.typography.bodySmall)
+                    if (audioEvents.isEmpty()) {
+                        Text("尚未识别到可置信的声音事件。", color = DeltaMuted, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        audioEvents.take(5).forEach { event ->
+                            val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(event.timestampMs))
+                            Text("$time · ${event.label} · 置信度 ${String.format(Locale.ROOT, "%.2f", event.confidence)} · ${if (event.source == "microphone") "麦克风" else "内部音频"}", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Text("事件由本机PCM特征启发式分类；无法确认方向、距离或具体音源，置信度仅表示特征匹配程度。", color = DeltaMuted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

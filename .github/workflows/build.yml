@@ -15,16 +15,41 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android SDK platform
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages with retry
         shell: bash
         run: |
-          SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
-          if [[ -z "$SDKMANAGER" ]]; then
-            echo "Android sdkmanager was not found under $ANDROID_HOME/cmdline-tools" >&2
-            exit 127
-          fi
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager)"
+          echo "SDKMANAGER=$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          for attempt in 1 2 3; do
+            echo "SDK install attempt $attempt of 3"
+            if "$SDKMANAGER" --sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" --install \
+              "platform-tools" \
+              "platforms;android-35" \
+              "build-tools;35.0.0"; then
+              break
+            fi
+            if [[ "$attempt" == "3" ]]; then
+              echo "SDK installation failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep 20
+          done
+      - name: Verify Android SDK installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          test -n "$SDK_ROOT"
+          test -d "$SDK_ROOT/platforms/android-35"
+          test -f "$SDK_ROOT/platforms/android-35/android.jar"
+          test -d "$SDK_ROOT/build-tools/35.0.0"
+          test -x "$SDK_ROOT/build-tools/35.0.0/aapt"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT"
+          ls -l "$SDK_ROOT/platforms/android-35/android.jar"
+          ls -l "$SDK_ROOT/build-tools/35.0.0/aapt"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'

@@ -21,14 +21,16 @@ object MarketTextParser {
             .take(maxLines.coerceAtLeast(0))
             .toList()
 
-    fun extractPriceTokens(lines: List<Pair<String, Float>>): List<MarketPriceToken> = buildList {
+    fun extractPriceTokens(lines: List<Pair<String, Float>>): List<MarketPriceToken> {
+        val tokens = mutableListOf<MarketPriceToken>()
         lines.forEach lineLoop@{ (line, confidence) ->
             priceTokenRegex.findAll(line).forEach tokenLoop@{ match ->
                 val raw = match.groupValues[1]
                 val value = raw.replace(",", "").toLongOrNull() ?: return@tokenLoop
-                if (value > 0L) add(MarketPriceToken(raw, value, line, confidence.coerceIn(0f, 1f)))
+                if (value > 0L) tokens.add(MarketPriceToken(raw, value, line, confidence.coerceIn(0f, 1f)))
             }
         }
+        return tokens
     }
 
 

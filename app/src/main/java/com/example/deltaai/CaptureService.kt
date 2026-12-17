@@ -6,9 +6,11 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
@@ -38,6 +40,7 @@ class CaptureService : Service() {
     @Volatile private var ocrBusy = false
     @Volatile private var lastOcrAttemptAtMs = 0L
     @Volatile private var stopping = false
+    @Volatile private var audioRecognition: AudioRecognitionEngine? = null
     private var frameThread: HandlerThread? = null
     private var frameHandler: Handler? = null
 
@@ -51,11 +54,20 @@ class CaptureService : Service() {
 
         createNotificationChannel()
         val notification = buildNotification()
+        val foregroundType = if (
+            DeltaSettingsStore.isEnabled(this, "audio_microphone") &&
+            androidx.core.content.ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        }
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
             notification,
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            foregroundType
         )
 
 
@@ -85,9 +97,50 @@ class CaptureService : Service() {
             }
             projection?.registerCallback(projectionCallback!!, Handler(Looper.getMainLooper()))
             startImageReaderCapture()
+            startAudioRecognition()
         } catch (e: Exception) {
             Log.e(TAG, "Capture startup error", e)
             stopCaptureAndService()
+        }
+
+        private fun shouldRunAudioRecognition(): Boolean {
+            if (!DeltaSettingsStore.masterEnabled(this)) return false
+            if (!DeltaSettingsStore.isEnabled(this, "audio_classification")) return false
+            return DeltaSettingsStore.isEnabled(this, "audio_internal") ||
+                (DeltaSettingsStore.isEnabled(this, "audio_microphone") &&
+                    androidx.core.content.ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+        }
+
+        private fun startAudioRecognition() {
+            if (!shouldRunAudioRecognition()) {
+                publishAudioStatus("声音识别未运行：需要全局开关、分类开关和至少一个已授权音频输入。")
+                return
+            }
+            audioRecognition?.close()
+            audioRecognition = AudioRecognitionEngine(
+                this,
+                projection,
+                { event -> publishAudioEvent(event) },
+                { status -> publishAudioStatus(status) }
+            ).also { it.start() }
+        }
+
+        private fun publishAudioEvent(event: AudioEvent) {
+            val intent = Intent(ACTION_AUDIO_EVENT).setPackage(packageName).apply {
+                putExtra(EXTRA_AUDIO_CATEGORY, event.category)
+                putExtra(EXTRA_AUDIO_LABEL, event.label)
+                putExtra(EXTRA_AUDIO_CONFIDENCE, event.confidence)
+                putExtra(EXTRA_AUDIO_RMS_DB, event.rmsDb)
+                putExtra(EXTRA_AUDIO_SOURCE, event.source)
+                putExtra(EXTRA_AUDIO_TIMESTAMP, event.timestampMs)
+            }
+            sendBroadcast(intent)
+        }
+
+        private fun publishAudioStatus(status: String) {
+            sendBroadcast(Intent(ACTION_AUDIO_STATUS).setPackage(packageName).apply {
+                putExtra(EXTRA_AUDIO_STATUS, status)
+            })
         }
         return START_NOT_STICKY
     }
@@ -250,6 +303,8 @@ class CaptureService : Service() {
         projection = null
         try { marketOcr?.close() } catch (_: Exception) { }
         marketOcr = null
+        try { audioRecognition?.close() } catch (_: Exception) { }
+        audioRecognition = null
         ocrBusy = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -270,6 +325,15 @@ class CaptureService : Service() {
         const val EXTRA_OCR_VALUES = "ocr_candidate_values"
         const val EXTRA_OCR_CONFIDENCES = "ocr_candidate_confidences"
         const val EXTRA_OCR_TEXT_LINES = "ocr_text_lines"
+        const val ACTION_AUDIO_EVENT = "com.example.deltaai.ACTION_AUDIO_EVENT"
+        const val ACTION_AUDIO_STATUS = "com.example.deltaai.ACTION_AUDIO_STATUS"
+        const val EXTRA_AUDIO_CATEGORY = "audio_category"
+        const val EXTRA_AUDIO_LABEL = "audio_label"
+        const val EXTRA_AUDIO_CONFIDENCE = "audio_confidence"
+        const val EXTRA_AUDIO_RMS_DB = "audio_rms_db"
+        const val EXTRA_AUDIO_SOURCE = "audio_source"
+        const val EXTRA_AUDIO_TIMESTAMP = "audio_timestamp"
+        const val EXTRA_AUDIO_STATUS = "audio_status"
         private const val OCR_SAMPLE_INTERVAL_MS = 2500L
         private const val CHANNEL_ID = "delta_capture_channel"
         private const val NOTIFICATION_ID = 4101
