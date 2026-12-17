@@ -195,7 +195,7 @@ class MainActivity : ComponentActivity() {
             captureStatus.value = "全局运行开关已关闭，请先到设置启用。"
             return
         }
-        if (!moduleStates.value["screen_capture"].orFalse()) {
+        if (!moduleStates.value.orFalse("screen_capture")) {
             captureStatus.value = "屏幕捕获模块未启用。请在设置中手动打开；不会自动启用依赖。"
             return
         }
