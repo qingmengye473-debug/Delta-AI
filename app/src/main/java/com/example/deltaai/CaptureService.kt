@@ -102,47 +102,47 @@ class CaptureService : Service() {
             Log.e(TAG, "Capture startup error", e)
             stopCaptureAndService()
         }
-
-        private fun shouldRunAudioRecognition(): Boolean {
-            if (!DeltaSettingsStore.masterEnabled(this)) return false
-            if (!DeltaSettingsStore.isEnabled(this, "audio_classification")) return false
-            return DeltaSettingsStore.isEnabled(this, "audio_internal") ||
-                (DeltaSettingsStore.isEnabled(this, "audio_microphone") &&
-                    androidx.core.content.ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-        }
-
-        private fun startAudioRecognition() {
-            if (!shouldRunAudioRecognition()) {
-                publishAudioStatus("声音识别未运行：需要全局开关、分类开关和至少一个已授权音频输入。")
-                return
-            }
-            audioRecognition?.close()
-            audioRecognition = AudioRecognitionEngine(
-                this,
-                projection,
-                { event -> publishAudioEvent(event) },
-                { status -> publishAudioStatus(status) }
-            ).also { it.start() }
-        }
-
-        private fun publishAudioEvent(event: AudioEvent) {
-            val intent = Intent(ACTION_AUDIO_EVENT).setPackage(packageName).apply {
-                putExtra(EXTRA_AUDIO_CATEGORY, event.category)
-                putExtra(EXTRA_AUDIO_LABEL, event.label)
-                putExtra(EXTRA_AUDIO_CONFIDENCE, event.confidence)
-                putExtra(EXTRA_AUDIO_RMS_DB, event.rmsDb)
-                putExtra(EXTRA_AUDIO_SOURCE, event.source)
-                putExtra(EXTRA_AUDIO_TIMESTAMP, event.timestampMs)
-            }
-            sendBroadcast(intent)
-        }
-
-        private fun publishAudioStatus(status: String) {
-            sendBroadcast(Intent(ACTION_AUDIO_STATUS).setPackage(packageName).apply {
-                putExtra(EXTRA_AUDIO_STATUS, status)
-            })
-        }
         return START_NOT_STICKY
+    }
+
+    private fun shouldRunAudioRecognition(): Boolean {
+        if (!DeltaSettingsStore.masterEnabled(this)) return false
+        if (!DeltaSettingsStore.isEnabled(this, "audio_classification")) return false
+        return DeltaSettingsStore.isEnabled(this, "audio_internal") ||
+            (DeltaSettingsStore.isEnabled(this, "audio_microphone") &&
+                androidx.core.content.ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    }
+
+    private fun startAudioRecognition() {
+        if (!shouldRunAudioRecognition()) {
+            publishAudioStatus("声音识别未运行：需要全局开关、分类开关和至少一个已授权音频输入。")
+            return
+        }
+        audioRecognition?.close()
+        audioRecognition = AudioRecognitionEngine(
+            this,
+            projection,
+            { event -> publishAudioEvent(event) },
+            { status -> publishAudioStatus(status) }
+        ).also { it.start() }
+    }
+
+    private fun publishAudioEvent(event: AudioEvent) {
+        val intent = Intent(ACTION_AUDIO_EVENT).setPackage(packageName).apply {
+            putExtra(EXTRA_AUDIO_CATEGORY, event.category)
+            putExtra(EXTRA_AUDIO_LABEL, event.label)
+            putExtra(EXTRA_AUDIO_CONFIDENCE, event.confidence)
+            putExtra(EXTRA_AUDIO_RMS_DB, event.rmsDb)
+            putExtra(EXTRA_AUDIO_SOURCE, event.source)
+            putExtra(EXTRA_AUDIO_TIMESTAMP, event.timestampMs)
+        }
+        sendBroadcast(intent)
+    }
+
+    private fun publishAudioStatus(status: String) {
+        sendBroadcast(Intent(ACTION_AUDIO_STATUS).setPackage(packageName).apply {
+            putExtra(EXTRA_AUDIO_STATUS, status)
+        })
     }
 
 

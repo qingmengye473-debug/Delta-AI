@@ -50,6 +50,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import java.util.concurrent.Executors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val DeltaLime = Color(0xFFB9D66A)
 private val DeltaBg = Color(0xFF10130F)
@@ -134,29 +137,29 @@ class MainActivity : ComponentActivity() {
             ocrCandidates.value = values.mapIndexed { index, value ->
                 OcrPriceCandidate(value, confidences.getOrElse(index) { 0f }.coerceIn(0f, 1f))
             }
+            captureStatus.value = "屏幕采集已运行 · 收到交易行OCR预览"
+        }
+    }
 
-            private val audioEventReceiver = object : BroadcastReceiver() {
-                override fun onReceive(context: Context?, intent: Intent?) {
-                    when (intent?.action) {
-                        CaptureService.ACTION_AUDIO_STATUS -> {
-                            audioStatus.value = intent.getStringExtra(CaptureService.EXTRA_AUDIO_STATUS)
-                                ?: "声音识别状态未知"
-                        }
-                        CaptureService.ACTION_AUDIO_EVENT -> {
-                            val event = AudioEvent(
-                                category = intent.getStringExtra(CaptureService.EXTRA_AUDIO_CATEGORY).orEmpty(),
-                                label = intent.getStringExtra(CaptureService.EXTRA_AUDIO_LABEL).orEmpty(),
-                                confidence = intent.getFloatExtra(CaptureService.EXTRA_AUDIO_CONFIDENCE, 0f).coerceIn(0f, 1f),
-                                rmsDb = intent.getFloatExtra(CaptureService.EXTRA_AUDIO_RMS_DB, -96f),
-                                source = intent.getStringExtra(CaptureService.EXTRA_AUDIO_SOURCE).orEmpty(),
-                                timestampMs = intent.getLongExtra(CaptureService.EXTRA_AUDIO_TIMESTAMP, System.currentTimeMillis())
-                            )
-                            audioEvents.value = (listOf(event) + audioEvents.value).distinctBy { it.timestampMs }.take(20)
-                        }
-                    }
+    private val audioEventReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                CaptureService.ACTION_AUDIO_STATUS -> {
+                    audioStatus.value = intent.getStringExtra(CaptureService.EXTRA_AUDIO_STATUS)
+                        ?: "声音识别状态未知"
+                }
+                CaptureService.ACTION_AUDIO_EVENT -> {
+                    val event = AudioEvent(
+                        category = intent.getStringExtra(CaptureService.EXTRA_AUDIO_CATEGORY).orEmpty(),
+                        label = intent.getStringExtra(CaptureService.EXTRA_AUDIO_LABEL).orEmpty(),
+                        confidence = intent.getFloatExtra(CaptureService.EXTRA_AUDIO_CONFIDENCE, 0f).coerceIn(0f, 1f),
+                        rmsDb = intent.getFloatExtra(CaptureService.EXTRA_AUDIO_RMS_DB, -96f),
+                        source = intent.getStringExtra(CaptureService.EXTRA_AUDIO_SOURCE).orEmpty(),
+                        timestampMs = intent.getLongExtra(CaptureService.EXTRA_AUDIO_TIMESTAMP, System.currentTimeMillis())
+                    )
+                    audioEvents.value = (listOf(event) + audioEvents.value).distinctBy { it.timestampMs }.take(20)
                 }
             }
-            captureStatus.value = "屏幕采集已运行 · 收到交易行OCR预览"
         }
     }
 
