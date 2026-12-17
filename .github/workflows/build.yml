@@ -31,9 +31,9 @@ jobs:
       - name: Validate release metadata
         run: python3 tools/check_release_metadata.py
       - name: Run complete source-level verification suite
-        run: ./tools/verify_all.sh
+        run: bash ./tools/verify_all.sh
       - name: Build debug APK
-        run: ./tools/build_debug_apk.sh
+        run: bash ./tools/build_debug_apk.sh
       - uses: actions/upload-artifact@v4
         with:
           name: DeltaAI-debug-apk
