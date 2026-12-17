@@ -626,7 +626,7 @@ private fun SettingsScreen(
         item {
             TextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = { value -> query = value },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("搜索设置…") },
                 singleLine = true,
