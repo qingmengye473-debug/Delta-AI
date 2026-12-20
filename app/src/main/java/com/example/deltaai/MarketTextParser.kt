@@ -71,10 +71,10 @@ object MarketTextParser {
         val candidates = extractPriceTokens(lines).take(20)
         return buildString {
             append("识别文本（仅预览，未自动归类）：\n")
-            if (cleaned.isEmpty()) append("未识别到文字\n") else cleaned.forEach { append("• ").append(it).append('\\n') }
-            append("\\n数字候选（未判断是游戏标价还是交易行价）:\\n")
+            if (cleaned.isEmpty()) append("未识别到文字\n") else cleaned.forEach { append("• ").append(it).append('\n') }
+            append("\n数字候选（未判断是游戏标价还是交易行价）:\n")
             if (candidates.isEmpty()) append("无可靠数字候选") else candidates.forEach {
-                append("• ").append(it.value).append(" · 置信度 ").append(String.format(java.util.Locale.ROOT, "%.2f", it.lineConfidence)).append('\\n')
+                append("• ").append(it.value).append(" · 置信度 ").append(String.format(java.util.Locale.ROOT, "%.2f", it.lineConfidence)).append('\n')
             }
         }.trimEnd()
     }
