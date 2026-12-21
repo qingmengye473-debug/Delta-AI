@@ -1,6 +1,6 @@
 package com.example.deltaai
 
-/** OCR line with screen-relative pixel bounds from ML Kit. Bounds may be null when OCR has no geometry. */
+/** OCR line with bitmap-relative pixel bounds from ML Kit. Bounds may be null when OCR has no geometry. */
 data class MarketOcrLine(
     val text: String,
     val confidence: Float,
@@ -72,7 +72,7 @@ object MarketTextParser {
         return buildString {
             append("识别文本（仅预览，未自动归类）：\n")
             if (cleaned.isEmpty()) append("未识别到文字\n") else cleaned.forEach { append("• ").append(it).append('\n') }
-            append("\n数字候选（未判断是游戏标价还是交易行价）:\n")
+            append("\n数字候选（未判断是游戏标价还是交易行价）：\n")
             if (candidates.isEmpty()) append("无可靠数字候选") else candidates.forEach {
                 append("• ").append(it.value).append(" · 置信度 ").append(String.format(java.util.Locale.ROOT, "%.2f", it.lineConfidence)).append('\n')
             }
