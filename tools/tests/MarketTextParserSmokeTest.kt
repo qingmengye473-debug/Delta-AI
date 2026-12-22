@@ -19,5 +19,19 @@ fun main() {
     check(textLines == listOf("战术背心", "交易行价格 25000"))
     val preview = MarketTextParser.preview(listOf("交易行价格：1,250" to 0.87f))
     check(preview.contains("1250") && preview.contains("未判断"))
-    println("MarketTextParserSmokeTest: 6 checks passed")
+
+    val geometryLines = listOf(
+        MarketOcrLine("游戏标价 18000", 0.91f, 12, 30, 210, 58),
+        MarketOcrLine("交易行价格 25000", 0.88f, 14, 90, 220, 118),
+        MarketOcrLine("无边界价格 32000", 0.40f, null, null, null, null)
+    )
+    val geometryTokens = MarketTextParser.extractPriceTokensWithBounds(geometryLines)
+    check(geometryTokens.map { it.value } == listOf(18000L, 25000L, 32000L))
+    check(geometryTokens[0].left == 12 && geometryTokens[0].top == 30)
+    check(geometryTokens[0].right == 210 && geometryTokens[0].bottom == 58)
+    check(geometryTokens[1].sourceLine.contains("交易行价格"))
+    check(geometryTokens[1].left == 14 && geometryTokens[1].top == 90)
+    check(geometryTokens[2].left == null && geometryTokens[2].bottom == null)
+    check(geometryTokens[2].lineConfidence < 0.65f)
+    println("MarketTextParserSmokeTest: 13 checks passed")
 }
