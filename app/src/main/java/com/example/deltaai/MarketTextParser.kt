@@ -11,7 +11,15 @@ data class MarketOcrLine(
 )
 
 /** Numeric candidates retain their originating OCR line and geometry; they are not price-field assignments. */
-data class OcrPriceCandidate(val value: Long, val confidence: Float)
+data class OcrPriceCandidate(
+    val value: Long,
+    val confidence: Float,
+    val sourceLine: String = "",
+    val left: Int? = null,
+    val top: Int? = null,
+    val right: Int? = null,
+    val bottom: Int? = null
+)
 
 data class MarketPriceToken(
     val raw: String,
