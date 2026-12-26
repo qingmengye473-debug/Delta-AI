@@ -33,5 +33,15 @@ fun main() {
     check(geometryTokens[1].left == 14 && geometryTokens[1].top == 90)
     check(geometryTokens[2].left == null && geometryTokens[2].bottom == null)
     check(geometryTokens[2].lineConfidence < 0.65f)
-    println("MarketTextParserSmokeTest: 13 checks passed")
+    val restored = MarketTextParser.restoreCandidates(
+        longArrayOf(18000L, 25000L, 32000L),
+        floatArrayOf(0.91f, Float.NaN),
+        listOf("游戏标价 18000", "交易行价格 25000"),
+        intArrayOf(12, 14), intArrayOf(30, 90), intArrayOf(210), intArrayOf(58, 118, -1)
+    )
+    check(restored.map { it.value } == listOf(18000L, 25000L, 32000L))
+    check(restored[0].sourceLine == "游戏标价 18000" && restored[0].left == 12 && restored[0].bottom == 58)
+    check(restored[1].sourceLine == "交易行价格 25000" && restored[1].left == 14 && restored[1].confidence == 0f)
+    check(restored[2].sourceLine.isEmpty() && restored[2].left == null && restored[2].right == null && restored[2].bottom == null)
+    println("MarketTextParserSmokeTest: 17 checks passed")
 }
