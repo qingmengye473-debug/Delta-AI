@@ -69,6 +69,31 @@ object MarketTextParser {
         return tokens
     }
 
+    /**
+     * Rebuilds candidates from the parallel arrays carried by the OCR broadcast.
+     * Missing or short metadata arrays remain unknown; values are never shifted or guessed.
+     */
+    fun restoreCandidates(
+        values: LongArray,
+        confidences: FloatArray,
+        sourceLines: List<String>,
+        left: IntArray,
+        top: IntArray,
+        right: IntArray,
+        bottom: IntArray
+    ): List<OcrPriceCandidate> = values.mapIndexed { index, value ->
+        fun bound(array: IntArray): Int? = array.getOrNull(index)?.takeIf { it >= 0 }
+        OcrPriceCandidate(
+            value = value,
+            confidence = confidences.getOrNull(index)?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f,
+            sourceLine = sourceLines.getOrNull(index).orEmpty(),
+            left = bound(left),
+            top = bound(top),
+            right = bound(right),
+            bottom = bound(bottom)
+        )
+    }
+
     /** Conservative display cleanup only; no automatic item identity or price type is inferred. */
     fun normalizeVisibleText(text: String): String = text
         .replace(Regex("[\\t ]+"), " ")
