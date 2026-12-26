@@ -141,18 +141,9 @@ class MainActivity : ComponentActivity() {
             val top = intent?.getIntArrayExtra(CaptureService.EXTRA_OCR_TOP) ?: intArrayOf()
             val right = intent?.getIntArrayExtra(CaptureService.EXTRA_OCR_RIGHT) ?: intArrayOf()
             val bottom = intent?.getIntArrayExtra(CaptureService.EXTRA_OCR_BOTTOM) ?: intArrayOf()
-            ocrCandidates.value = values.mapIndexed { index, value ->
-                fun bound(array: IntArray): Int? = array.getOrNull(index)?.takeIf { it >= 0 }
-                OcrPriceCandidate(
-                    value = value,
-                    confidence = confidences.getOrElse(index) { 0f }.coerceIn(0f, 1f),
-                    sourceLine = sourceLines.getOrNull(index).orEmpty(),
-                    left = bound(left),
-                    top = bound(top),
-                    right = bound(right),
-                    bottom = bound(bottom)
-                )
-            }
+            ocrCandidates.value = MarketTextParser.restoreCandidates(
+                values, confidences, sourceLines, left, top, right, bottom
+            )
             captureStatus.value = "屏幕采集已运行 · 收到交易行OCR预览"
         }
     }
