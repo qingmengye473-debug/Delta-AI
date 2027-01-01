@@ -12,13 +12,21 @@ data class TradingPageSnapshot(
         require(capturedAtMs >= 0L) { "采集时间不能为负数" }
     }
 
-    /** Stable content key: excludes capture time so repeated frames of the same page deduplicate. */
+    /**
+     * Length-prefixed canonical key. Capture time and confidence are excluded so repeated
+     * frames with the same OCR content/geometry deduplicate despite small confidence jitter.
+     */
     fun contentKey(): String = buildString {
-        append(textLines.joinToString("|") { normalize(it) })
-        append("#")
+        append('L').append(textLines.size).append(';')
+        textLines.forEach { line ->
+            val normalized = normalize(line)
+            append(normalized.length).append(':').append(normalized)
+        }
+        append('C').append(candidates.size).append(';')
         candidates.forEach { token ->
-            append(token.value).append(':')
-            append(normalize(token.sourceLine)).append(':')
+            val source = normalize(token.sourceLine)
+            append(token.value).append(',')
+            append(source.length).append(':').append(source)
             append(token.left ?: -1).append(',')
             append(token.top ?: -1).append(',')
             append(token.right ?: -1).append(',')
