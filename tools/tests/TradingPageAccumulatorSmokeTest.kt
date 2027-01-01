@@ -21,8 +21,16 @@ fun main() {
     check(accumulator.acceptedPageCount == 2)
     check(first.contentKey() == repeated.contentKey())
     check(first.contentKey() != changed.contentKey())
+
+    // Delimiter characters inside OCR text must not make distinct line lists collide.
+    val oneLine = TradingPageSnapshot("session-A", 2000L, listOf("A|B"), emptyList())
+    val twoLines = TradingPageSnapshot("session-A", 2000L, listOf("A", "B"), emptyList())
+    check(oneLine.contentKey() != twoLines.contentKey())
+    check(accumulator.submit(oneLine, true).status == PageSubmitStatus.ACCEPTED)
+    check(accumulator.submit(twoLines, true).status == PageSubmitStatus.ACCEPTED)
+
     accumulator.reset()
     check(accumulator.acceptedPageCount == 0)
     check(accumulator.submit(first, true).status == PageSubmitStatus.ACCEPTED)
-    println("TradingPageAccumulatorSmokeTest: 11 checks passed")
+    println("TradingPageAccumulatorSmokeTest: 14 checks passed")
 }
