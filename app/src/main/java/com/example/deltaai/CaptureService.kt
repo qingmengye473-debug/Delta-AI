@@ -247,6 +247,11 @@ class CaptureService : Service() {
             putExtra(EXTRA_OCR_PREVIEW, "$preview\n\n数字候选：$candidates\n时间：${SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(timestampMs))}")
             putExtra(EXTRA_OCR_VALUES, tokens.map { it.value }.toLongArray())
             putExtra(EXTRA_OCR_CONFIDENCES, tokens.map { it.lineConfidence }.toFloatArray())
+            putStringArrayListExtra(EXTRA_OCR_SOURCE_LINES, ArrayList(tokens.map { it.sourceLine }))
+            putExtra(EXTRA_OCR_LEFT, tokens.map { it.left ?: -1 }.toIntArray())
+            putExtra(EXTRA_OCR_TOP, tokens.map { it.top ?: -1 }.toIntArray())
+            putExtra(EXTRA_OCR_RIGHT, tokens.map { it.right ?: -1 }.toIntArray())
+            putExtra(EXTRA_OCR_BOTTOM, tokens.map { it.bottom ?: -1 }.toIntArray())
             putStringArrayListExtra(EXTRA_OCR_TEXT_LINES, ArrayList(textLines))
         }
         sendBroadcast(intent)
@@ -325,6 +330,11 @@ class CaptureService : Service() {
         const val EXTRA_OCR_VALUES = "ocr_candidate_values"
         const val EXTRA_OCR_CONFIDENCES = "ocr_candidate_confidences"
         const val EXTRA_OCR_TEXT_LINES = "ocr_text_lines"
+        const val EXTRA_OCR_SOURCE_LINES = "ocr_candidate_source_lines"
+        const val EXTRA_OCR_LEFT = "ocr_candidate_left"
+        const val EXTRA_OCR_TOP = "ocr_candidate_top"
+        const val EXTRA_OCR_RIGHT = "ocr_candidate_right"
+        const val EXTRA_OCR_BOTTOM = "ocr_candidate_bottom"
         const val ACTION_AUDIO_EVENT = "com.example.deltaai.ACTION_AUDIO_EVENT"
         const val ACTION_AUDIO_STATUS = "com.example.deltaai.ACTION_AUDIO_STATUS"
         const val EXTRA_AUDIO_CATEGORY = "audio_category"
