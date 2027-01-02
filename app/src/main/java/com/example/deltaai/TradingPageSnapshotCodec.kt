@@ -14,6 +14,7 @@ object TradingPageSnapshotCodec {
     private const val VERSION = 1
     private const val MAX_COLLECTION_SIZE = 10_000
     private const val MAX_STRING_BYTES = 1_048_576
+    private const val MAX_PAYLOAD_BYTES = 16 * 1_048_576
 
     fun encode(snapshot: TradingPageSnapshot): String {
         val bytes = ByteArrayOutputStream()
@@ -40,7 +41,7 @@ object TradingPageSnapshotCodec {
 
     fun decode(payload: String): TradingPageSnapshot {
         require(payload.length % 2 == 0) { "页面快照编码长度无效" }
-        require(payload.length <= MAX_COLLECTION_SIZE * MAX_STRING_BYTES) { "页面快照过大" }
+        require(payload.length / 2 <= MAX_PAYLOAD_BYTES) { "页面快照过大" }
         val bytes = ByteArray(payload.length / 2) { index ->
             val pair = payload.substring(index * 2, index * 2 + 2)
             pair.toIntOrNull(16)?.toByte() ?: throw IllegalArgumentException("页面快照包含非法十六进制字符")
