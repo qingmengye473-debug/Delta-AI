@@ -8,6 +8,7 @@ run bash tools/test_price_comparison.sh
 run bash tools/test_price_memory_csv.sh
 run bash tools/test_market_text_parser.sh
 run bash tools/test_trading_page_accumulator.sh
+run bash tools/test_trading_page_snapshot_codec.sh
 run bash tools/test_scan_session.sh
 run bash tools/test_market_ocr_engine_stub.sh
 run python3 tools/check_settings_catalog.py
