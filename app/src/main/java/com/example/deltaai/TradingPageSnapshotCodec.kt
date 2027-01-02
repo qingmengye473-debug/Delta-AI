@@ -17,6 +17,8 @@ object TradingPageSnapshotCodec {
     private const val MAX_PAYLOAD_BYTES = 16 * 1_048_576
 
     fun encode(snapshot: TradingPageSnapshot): String {
+        require(snapshot.textLines.size in 0..MAX_COLLECTION_SIZE) { "页面文字行数超出限制" }
+        require(snapshot.candidates.size in 0..MAX_COLLECTION_SIZE) { "页面数字候选数量超出限制" }
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             out.writeInt(MAGIC)
@@ -36,7 +38,9 @@ object TradingPageSnapshotCodec {
                 writeNullableInt(out, candidate.bottom)
             }
         }
-        return bytes.toByteArray().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val encodedBytes = bytes.toByteArray()
+        require(encodedBytes.size <= MAX_PAYLOAD_BYTES) { "页面快照过大" }
+        return encodedBytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     fun decode(payload: String): TradingPageSnapshot {
