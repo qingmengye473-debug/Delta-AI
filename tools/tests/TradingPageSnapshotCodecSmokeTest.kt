@@ -23,5 +23,12 @@ fun main() {
 
     val empty = TradingPageSnapshot("empty-session", 0L, emptyList(), emptyList())
     check(TradingPageSnapshotCodec.decode(TradingPageSnapshotCodec.encode(empty)) == empty)
-    println("TradingPageSnapshotCodecSmokeTest: 8 checks passed")
+    check(runCatching {
+        TradingPageSnapshotCodec.encode(TradingPageSnapshot("too-many-lines", 0L, List(10_001) { "line" }, emptyList()))
+    }.isFailure)
+    check(runCatching {
+        TradingPageSnapshotCodec.encode(TradingPageSnapshot("too-many-candidates", 0L, emptyList(),
+            List(10_001) { OcrPriceCandidate(it.toLong(), 0.5f) }))
+    }.isFailure)
+    println("TradingPageSnapshotCodecSmokeTest: 10 checks passed")
 }
